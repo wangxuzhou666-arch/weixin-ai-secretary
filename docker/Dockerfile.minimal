@@ -1,0 +1,59 @@
+# =============================================================================
+# Hermes Agent — Minimal Image (WeChat only)
+#
+# 比官方镜像小 80%，构建快 5x
+# 只安装：core + cron + cli + weixin 依赖（aiohttp + cryptography 已在 base deps）
+#
+# 扩展方式：修改 HERMES_EXTRAS build arg
+#   示例：HERMES_EXTRAS=cron,cli,voice,messaging
+# =============================================================================
+
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+    UV_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+
+# --- 切换 Debian 镜像源到清华（加速 10-20x）---
+RUN sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+    sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list
+
+# --- 系统依赖（最小集，不含 build-essential）---
+# 纯 Python 包 + x86_64 Linux 预编译 wheel，不需要编译器
+# ripgrep: file_operations 工具需要
+# procps: 进程管理（ps/kill）
+# ca-certificates + curl: HTTPS 请求
+# git: 某些依赖可能需要
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ripgrep \
+        procps \
+        ca-certificates \
+        curl \
+        git && \
+    rm -rf /var/lib/apt/lists/*
+
+# --- 可配置的 extras（通过 build arg 控制）---
+# 默认：cron + cli（微信 + 定时任务 + 命令行菜单）
+# 扩展示例：
+#   docker build --build-arg HERMES_EXTRAS="cron,cli,voice,messaging" ...
+ARG HERMES_EXTRAS="cron,cli"
+
+COPY . /opt/hermes
+WORKDIR /opt/hermes
+
+# --- 安装 Python 依赖 ---
+RUN pip install --no-cache-dir uv && \
+    uv pip install --system --no-cache \
+        -e ".[${HERMES_EXTRAS}]" && \
+    rm -rf /root/.cache
+
+# --- Hermes 环境配置 ---
+ENV HERMES_HOME=/opt/data
+VOLUME [ "/opt/data" ]
+
+# 使用定制 entrypoint（在 docker-compose 里通过挂载注入）
+ENTRYPOINT [ "/bin/bash", "/opt/deploy/entrypoint.sh" ]
+CMD [ "gateway", "start" ]

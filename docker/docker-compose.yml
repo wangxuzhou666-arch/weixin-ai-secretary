@@ -1,0 +1,91 @@
+# =============================================================================
+# weixin-ai-secretary — Docker Compose
+#
+# Usage:
+#   1. Fill in ../.env (copied from ../.env.example)
+#   2. Fill in ../config/config.yaml (copied from config.yaml.example)
+#   3. Fill in ../config/SOUL.md (copied from SOUL.md.example)
+#   4. docker compose -f docker/docker-compose.yml up -d --build
+#
+# Extras — change HERMES_EXTRAS to add features, then rebuild:
+#   basic:     cron,cli                             ← default
+#   +voice:    cron,cli,voice                       ← WeChat voice → text
+#   +telegram: cron,cli,messaging                   ← add Telegram/Discord/Slack
+#   +matrix:   cron,cli,matrix                      ← add Matrix
+#   full:      cron,cli,voice,messaging,matrix,mcp  ← everything (no browser)
+#
+# To use the official full image (~3 GB) instead of the minimal one,
+# change `dockerfile:` below to `Dockerfile`.
+# =============================================================================
+
+services:
+  hermes:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.minimal
+      args:
+        HERMES_EXTRAS: "cron,cli"
+    image: weixin-ai-secretary:minimal
+    container_name: weixin-ai-secretary
+    restart: unless-stopped
+
+    command: ["gateway", "run"]
+
+    env_file:
+      - ../.env
+
+    volumes:
+      # Hermes persistent data
+      - hermes-data:/opt/data
+
+      # Obsidian vault bind-mounts (paths come from ../.env)
+      - type: bind
+        source: ${VAULT_CALENDAR_PATH}
+        target: /mnt/vault-calendar
+        read_only: false
+      - type: bind
+        source: ${VAULT_WORKFLOW_PATH}
+        target: /mnt/vault-workflow
+        read_only: false
+
+      # Read-only config injection
+      - type: bind
+        source: ../config/config.yaml
+        target: /opt/deploy/config.yaml
+        read_only: true
+      - type: bind
+        source: ../.env
+        target: /opt/deploy/.env
+        read_only: true
+      - type: bind
+        source: ../config/SOUL.md
+        target: /opt/deploy/SOUL.md
+        read_only: true
+      - type: bind
+        source: ../skills
+        target: /opt/deploy/skills
+        read_only: true
+      - type: bind
+        source: ../docker/entrypoint.sh
+        target: /opt/deploy/entrypoint.sh
+        read_only: true
+      - type: bind
+        source: ../cron/event_reminder.py
+        target: /opt/deploy/event_reminder.py
+        read_only: true
+
+    environment:
+      - HERMES_HOME=/opt/data
+      - TZ=${TZ:-America/New_York}
+
+    # No inbound ports — the bot uses outbound long-polling.
+    # ports: []
+
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=100M
+
+volumes:
+  hermes-data:
+    name: weixin-ai-secretary-data

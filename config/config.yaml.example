@@ -1,0 +1,63 @@
+# =============================================================================
+# weixin-ai-secretary — Hermes agent config
+# Copy this file to config/config.yaml and edit.
+# =============================================================================
+
+# --- Model (Claude Haiku is cheap and reliable for tool-calling) ---
+model:
+  default: "claude-haiku-4-5-20251001"
+  provider: "anthropic"
+
+# --- Gateway platforms ---
+platforms:
+  weixin:
+    enabled: true
+    extra:
+      # Only allow messages from YOUR OWN WeChat ID. Fill this in after
+      # the first message you send the bot — the log will print your ID.
+      dm_policy: "allowlist"
+      allow_from:
+        - "YOUR_WECHAT_USER_ID@im.wechat"
+      # Disable group chats entirely to prevent information leakage.
+      group_policy: "disabled"
+      group_allow_from: []
+
+  # Disable every other platform unless you explicitly enable it.
+  telegram:
+    enabled: false
+  discord:
+    enabled: false
+  slack:
+    enabled: false
+  whatsapp:
+    enabled: false
+  signal:
+    enabled: false
+
+# --- Toolset safety ---
+# Only file_operations + memory. Every other tool is disabled so the
+# agent can only read/write your vault — not execute shell or browse.
+toolsets:
+  file_operations: true
+  memory: true
+  shell: false
+  code_execution: false
+  browser: false
+  web_search: false
+  image_generation: false
+  delegate: false
+
+# --- Memory sizing ---
+memory:
+  memory_enabled: true
+  user_profile_enabled: true
+  memory_char_limit: 8000
+  user_char_limit: 4000
+  nudge_interval: 15
+  flush_min_turns: 8
+
+# --- Session policy ---
+# "manual" = every message appends to the same session (keeps context).
+# Set to "message" to start a fresh session on every message.
+session:
+  reset_policy: "manual"

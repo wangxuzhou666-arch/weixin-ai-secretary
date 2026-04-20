@@ -1,0 +1,30 @@
+# --- Secrets (NEVER commit) ---
+.env
+.env.local
+.envrc
+
+# --- Local config derived from .example ---
+config/config.yaml
+config/SOUL.md
+
+# --- Runtime data ---
+vaults/
+logs/
+data/
+memories/
+*.log
+
+# --- Python / Docker / OS ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+.vscode/
+.idea/
+.claude/
+
+# --- Build artifacts ---
+*.egg-info/
+dist/
+build/
